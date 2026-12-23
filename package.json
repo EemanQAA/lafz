@@ -1,0 +1,16 @@
+{
+  "name": "lafz",
+  "version": "0.1.0",
+  "description": "Search Roman Urdu by sound, so kya, kia and kiya all match",
+  "type": "module",
+  "exports": "./src/lafz.js",
+  "files": ["src"],
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "keywords": ["urdu", "roman-urdu", "search", "phonetic", "fuzzy"],
+  "scripts": {
+    "test": "node --test",
+    "bench": "node bench/run.js",
+    "build": "node demo/build.js"
+  }
+}

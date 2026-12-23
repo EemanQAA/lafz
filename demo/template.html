@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lafz: Roman Urdu search by sound</title>
+<style>
+:root { --page:#fff; --ink:#1d1a1a; --soft:#6a6262; --rule:#e3dcdc; --red:#a61c2b; --tint:#fbeeee; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --page:#181414; --ink:#f2eceb; --soft:#aaa09f; --rule:#3a3131; --red:#f0808a; --tint:#331f21; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--page); color:var(--ink); font:17px/1.55 "Segoe UI", system-ui, sans-serif; border-top:10px solid #a61c2b; }
+main { max-width:920px; margin:auto; padding:40px 20px 64px; }
+h1 { font-size:clamp(2rem, 6vw, 3.2rem); line-height:1.1; margin:0 0 12px; letter-spacing:-.02em; text-wrap:balance; }
+h2 { font-size:1.25rem; margin:56px 0 8px; }
+p { max-width:62ch; margin:0 0 16px; }
+label { display:block; font-weight:600; margin:28px 0 8px; }
+input { width:100%; font:inherit; font-size:1.4rem; padding:12px 14px; border:2px solid var(--ink); border-radius:4px; background:var(--page); color:var(--ink); }
+:focus-visible { outline:3px solid var(--red); outline-offset:2px; }
+.try { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 28px; }
+button { font:inherit; min-height:40px; padding:4px 14px; border:1px solid var(--rule); border-radius:4px; background:none; color:var(--ink); cursor:pointer; }
+button:hover { background:var(--tint); }
+.books { display:grid; grid-template-columns:1fr 1fr; gap:32px; }
+.books h3 { font-size:1rem; margin:0; padding-bottom:8px; border-bottom:2px solid var(--red); }
+.books > * { min-width:0; }
+ul { list-style:none; margin:0; padding:0; min-height:230px; }
+li { display:grid; grid-template-columns:1fr auto; column-gap:12px; padding:8px 0; border-bottom:1px solid var(--rule); }
+li b { font-weight:600; } li small { color:var(--soft); grid-column:1; }
+li span { font-family:"Noto Nastaliq Urdu","Jameel Noori Nastaleeq","Urdu Typesetting",serif; font-size:1.15rem; grid-row:1/3; grid-column:2; align-self:center; line-height:1.9; }
+.none { display:block; color:var(--soft); border:0; }
+.scroll { overflow-x:auto; }
+table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; }
+th, td { text-align:right; padding:8px 0 8px 16px; border-bottom:1px solid var(--rule); } th:first-child { text-align:left; padding-left:0; }
+tbody th { font-weight:400; } tbody tr:first-child > * { font-weight:700; color:var(--red); }
+pre { overflow-x:auto; background:var(--tint); padding:16px; border-radius:4px; font-size:.95rem; }
+@media (max-width:560px) { .books { gap:16px; } li { grid-template-columns:1fr; } li span { grid-row:auto; grid-column:1; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Spell it however you say it.</h1>
+  <p>Roman Urdu has no standard spelling, so ordinary search often misses what people type. lafz compares words by sound. Try it on this grocery list.</p>
+  <label for="q">Search the shop</label>
+  <input id="q" autocomplete="off" autocapitalize="off" spellcheck="false" value="chini">
+  <div class="try" id="try"></div>
+  <div class="books">
+    <section><h3>With lafz</h3><ul id="with" aria-live="polite"></ul></section>
+    <section><h3>Ordinary text search</h3><ul id="without"></ul></section>
+  </div>
+  <h2>How often it is right</h2>
+  <p>Do two spellings mean the same word? Each method was tuned on half of a small hand-written word list and scored on the other half.</p>
+  <div class="scroll"><table><thead><tr><th>Method</th><th>Precision</th><th>Recall</th><th>F1</th></tr></thead><tbody id="bench"></tbody></table></div>
+  <h2>Use it</h2>
+  <pre>import { Lafz, same } from "./src/lafz.js";
+
+same("shukriya", "shukria");            // true
+new Lafz(["cheeni", "chawal"]).search("chini");</pre>
+</main>
+<script type="module">
+/* BUNDLE */
+const $ = (id) => document.getElementById(id);
+const index = new Lafz(items, { text: (item) => item[0] });
+
+function fill(list, rows) {
+  list.replaceChildren(...(rows.length ? rows.map(([roman, urdu, english]) => {
+    const li = document.createElement("li");
+    const name = document.createElement("b"); name.textContent = roman;
+    const script = document.createElement("span"); script.textContent = urdu; script.lang = "ur"; script.dir = "rtl";
+    const note = document.createElement("small"); note.textContent = english;
+    li.append(name, note, script);
+    return li;
+  }) : [Object.assign(document.createElement("li"), { className: "none", textContent: "Nothing found" })]));
+}
+function update() {
+  const query = $("q").value.trim().toLowerCase();
+  fill($("with"), index.search(query, { limit: 5 }).map((r) => r.item));
+  fill($("without"), query ? items.filter((item) => item[0].includes(query)).slice(0, 5) : []);
+}
+for (const word of ["chini", "dudh", "mirich", "ilaychi", "piyaaz", "khajur", "keema", "lasan"]) {
+  const button = Object.assign(document.createElement("button"), { type: "button", textContent: word });
+  button.onclick = () => { $("q").value = word; update(); };
+  $("try").append(button);
+}
+$("q").addEventListener("input", update);
+for (const row of bench) {
+  const tr = $("bench").insertRow();
+  tr.append(Object.assign(document.createElement("th"), { scope: "row", textContent: row.name }));
+  for (const value of [row.precision, row.recall, row.f1]) tr.insertCell().textContent = `${(value * 100).toFixed(1)}%`;
+}
+update();
+</script>
+</body>
+</html>
